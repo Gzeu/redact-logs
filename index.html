@@ -1,86 +1,403 @@
 <!doctype html>
-<html lang="ro">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Redact Logs — curăță secrete din loguri</title>
-  <style>
-    :root { color-scheme: dark; --bg:#0f1117; --panel:#171b24; --line:#2a3040; --txt:#e6e9f2; --mut:#98a2b8; --acc:#6ee7b7; }
-    * { box-sizing:border-box }
-    body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; text-align:left }
-    main { max-width:1000px; margin:0 auto; padding:32px 20px 60px }
-    h1 { margin:0 0 6px; font-size:26px }
-    .sub { color:var(--mut); margin:0 0 22px }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px }
-    @media (max-width:720px) { .grid { grid-template-columns:1fr } }
-    label { display:block; font-weight:600; margin-bottom:8px; font-size:13px; color:var(--mut) }
-    textarea { width:100%; height:260px; resize:vertical; background:var(--panel); color:var(--txt);
-      border:1px solid var(--line); border-radius:10px; padding:12px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace }
-    textarea:focus { outline:2px solid #34d399; outline-offset:1px }
-    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 }
-    button { background:#243044; color:var(--txt); border:1px solid var(--line); border-radius:8px;
-      padding:9px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
-    button:hover { border-color:var(--acc) }
-    button.primary { background:#0f5132; border-color:#10b981 }
-    #statsEl { color:var(--mut); font-size:13px; margin-left:auto }
-    .note { color:var(--mut); font-size:13px; border:1px dashed var(--line); border-radius:8px; padding:10px 12px; margin-top:20px }
-    code { color:var(--acc) }
-  </style>
+  <title>Redact Logs — Strip secrets before you share</title>
+  <meta name="description" content="Offline, single-pass secret redaction for logs. Detects 19 token formats, URL credentials, PEM keys and custom patterns. Nothing leaves your browser.">
+  <meta property="og:title" content="Redact Logs — Strip secrets before you share">
+  <meta property="og:description" content="Paste a log, redact 19 secret formats in one deterministic pass, copy a safe version. 100% offline, zero dependencies.">
+  <meta property="og:image" content="assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="assets/template.css">
 </head>
-<body>
-<main>
-  <h1>🔒 Redact Logs</h1>
-  <p class="sub">Șterge tokeni, chei API, parole, JWT-uri și blocuri PEM din loguri înainte de a le partaja.</p>
-  <div class="grid">
-    <div>
-      <label for="inEl">Text sursă (log, eroare, config)</label>
-      <textarea id="inEl" placeholder="Lipește aici logul…"></textarea>
-    </div>
-    <div>
-      <label for="outEl">Text curățat</label>
-      <textarea id="outEl" readonly placeholder="Rezultatul va apărea aici…"></textarea>
-    </div>
-  </div>
-  <div class="bar">
-    <button id="redactBtn" class="primary">🔒 Redactează</button>
-    <button id="copyBtn">📋 Copiază</button>
-    <button id="downloadBtn">⬇️ Descarcă .txt</button>
-    <button id="clearBtn">🗑️ Golire</button>
-    <span id="statsEl">0 înlocuiri</span>
-  </div>
-  <div class="note">Confidențialitate: totul rulează local în acest browser (fișier static, fără rețea). Textul nu este trimis către niciun server.</div>
-</main>
-<script src="./redact.js"></script>
-<script>
-  const inEl = document.getElementById("inEl");
-  const outEl = document.getElementById("outEl");
-  const statsEl = document.getElementById("statsEl");
+<body class="tp-root" data-theme="light">
+  <a class="tp-skip" href="#workbench">Skip to workbench</a>
 
-  function run() {
-    const r = window.redactSecrets(inEl.value);
-    outEl.value = r.text;
-    const kinds = Object.keys(r.kinds);
-    statsEl.textContent = r.count + (r.count === 1 ? " înlocuire" : " înlocuiri") +
-      (kinds.length ? " (" + kinds.join(", ") + ")" : "");
-  }
-  document.getElementById("redactBtn").addEventListener("click", run);
-  document.getElementById("copyBtn").addEventListener("click", async () => {
-    if (!outEl.value) return;
-    try { await navigator.clipboard.writeText(outEl.value); statsEl.textContent += " · copiat"; }
-    catch { outEl.select(); document.execCommand("copy"); }
-  });
-  document.getElementById("downloadBtn").addEventListener("click", () => {
-    const blob = new Blob([outEl.value], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "log-redactat.txt";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
-  document.getElementById("clearBtn").addEventListener("click", () => {
-    inEl.value = ""; outEl.value = ""; statsEl.textContent = "0 înlocuiri";
-  });
-  inEl.addEventListener("input", run);
-</script>
+  <header class="tp-nav">
+    <div class="tp-container tp-nav-inner">
+      <a class="tp-brand" href="#top"><span class="tp-logo">R</span> Redact Logs</a>
+      <nav class="tp-nav-links" data-tp-nav-links aria-label="Main navigation">
+        <a href="#workbench">Workbench</a>
+        <a href="#detectors">Detectors</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#library">API</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="tp-nav-actions">
+        <button class="tp-icon-btn" type="button" data-tp-theme aria-label="Toggle theme">🌙</button>
+        <a class="tp-btn tp-btn-sm tp-btn-ghost" href="https://github.com/Gzeu/redact-logs" target="_blank" rel="noopener">GitHub ↗</a>
+        <button class="tp-icon-btn tp-menu-btn" type="button" data-tp-menu aria-label="Open menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="tp-hero">
+      <div class="tp-container tp-hero-grid">
+        <div>
+          <span class="tp-eyebrow">Offline · Zero dependencies · MIT</span>
+          <h1>Strip secrets from logs before you share them.</h1>
+          <p class="tp-lead">Paste a stack trace, CI job output or <code>.env</code> dump. One deterministic, single-pass engine replaces API keys, tokens, credentials and private keys with clear markers — without double-counting or leaving fragments behind.</p>
+          <div class="tp-badges">
+            <span class="tp-badge">19 built-in detectors</span>
+            <span class="tp-badge">Custom regex rules</span>
+            <span class="tp-badge">Browser-only · no uploads</span>
+            <span class="tp-badge">CI-tested (8 tests)</span>
+          </div>
+          <div class="tp-hero-actions">
+            <a class="tp-btn tp-btn-primary" href="#workbench">Open workbench ↓</a>
+            <a class="tp-btn" href="#library">Use as a library</a>
+          </div>
+        </div>
+        <div class="tp-hero-card" aria-label="Example redaction">
+          <div class="tp-browser-bar"><span class="tp-dot"></span><span class="tp-dot"></span><span class="tp-dot"></span><span class="tp-browser-title">before → after</span></div>
+          <div class="tp-code-wrap">
+            <pre class="tp-code" id="heroDemoEl" style="font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+          </div>
+          <p class="tp-soft" style="margin:14px 0 0">↓ Output after one pass</p>
+          <div class="tp-code-wrap" style="margin-top:8px">
+            <pre class="tp-code" id="heroAfterEl" style="color:#99f6e4;font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+          </div>
+          <div style="margin-top:14px"><button class="tp-btn tp-btn-sm" type="button" id="heroLoadBtn">Load this sample into workbench</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="workbench">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Interactive workbench</span>
+          <h2>Redact in real time</h2>
+          <p class="tp-lead">Everything happens in this page. Upload a log file or paste text, inspect every finding with a masked preview, then copy or download the clean result.</p>
+        </div>
+
+        <div class="tp-workbench">
+          <div class="tp-toolbar" id="toolbarEl">
+            <button class="tp-btn tp-btn-sm tp-btn-teal" type="button" id="redactBtn">🔒 Redact now</button>
+            <button class="tp-btn tp-btn-sm" type="button" id="sampleBtn">Load sample</button>
+            <button class="tp-btn tp-btn-sm" type="button" id="uploadBtn">Upload file</button>
+            <input type="file" id="fileInput" hidden accept=".log,.txt,.json,.env,.yml,.yaml,.csv,text/*">
+            <button class="tp-btn tp-btn-sm" type="button" id="pasteBtn">Paste</button>
+            <button class="tp-btn tp-btn-sm" type="button" id="copyBtn">Copy clean</button>
+            <button class="tp-btn tp-btn-sm" type="button" id="downloadBtn">Download .txt</button>
+            <button class="tp-btn tp-btn-sm tp-btn-ghost" type="button" id="clearBtn">Clear</button>
+            <span class="tp-spacer"></span>
+            <label class="tp-pill" style="cursor:pointer"><input type="checkbox" id="liveChk" checked> Live</label>
+            <label class="tp-pill" style="cursor:pointer"><input type="checkbox" id="shortChk"> Short masks</label>
+          </div>
+
+          <div class="tp-tabs" data-tp-tabgroup>
+            <button class="tp-tab tp-active" type="button" data-tp-tab="output">Clean output</button>
+            <button class="tp-tab" type="button" data-tp-tab="findings">Findings <span id="tabCountEl">0</span></button>
+            <button class="tp-tab" type="button" data-tp-tab="rules">Custom rules</button>
+          </div>
+
+          <div data-tp-panel="output" class="tp-split">
+            <div class="tp-pane">
+              <div class="tp-pane-label"><span>Input</span><span class="tp-soft" id="inBytesEl">0 B</span></div>
+              <textarea id="inEl" class="tp-editor" spellcheck="false" placeholder="Paste a log, stack trace, env dump or CI output here…"></textarea>
+            </div>
+            <div class="tp-pane">
+              <div class="tp-pane-label"><span>Sanitized output</span><span class="tp-soft" id="outBytesEl">0 B</span></div>
+              <textarea id="outEl" class="tp-editor" readonly spellcheck="false" placeholder="Redacted text appears here…"></textarea>
+            </div>
+          </div>
+
+          <div data-tp-panel="findings" class="tp-hidden" style="padding:18px">
+            <div id="findingsEl" class="tp-muted">No findings yet. Load a sample or paste text with secrets.</div>
+          </div>
+
+          <div data-tp-panel="rules" class="tp-hidden" style="padding:18px">
+            <p class="tp-muted" style="margin-top:0;font-size:14px">Add your own JavaScript regular expression to catch internal identifiers. Patterns are applied in one pass alongside the built-in detectors.</p>
+            <div style="display:grid;grid-template-columns:180px 1fr auto;gap:8px;align-items:end">
+              <div><label class="tp-soft" for="ruleLabelInput">Label</label><input type="text" id="ruleLabelInput" placeholder="Internal ID"></div>
+              <div><label class="tp-soft" for="rulePatternInput">Regex pattern</label><input type="text" id="rulePatternInput" placeholder="CUSTOM_ID=[A-Z0-9]{8,}"></div>
+              <button class="tp-btn tp-btn-sm tp-btn-primary" type="button" id="addRuleBtn">Add rule</button>
+            </div>
+            <div id="customRulesEl" style="margin-top:14px"></div>
+          </div>
+
+          <div class="tp-status" id="statusEl">
+            <span class="tp-pill tp-pill-ok" id="countPill">0 secrets redacted</span>
+            <span id="kindsEl" class="tp-muted"></span>
+            <span class="tp-spacer" style="flex:1"></span>
+            <span class="tp-soft">All processing is local · no network requests</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section" id="detectors">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Detection catalog</span>
+          <h2>19 built-in detectors, one pass</h2>
+          <p class="tp-lead">The detector table is generated directly from <code>redactDetectorCatalog</code> in the engine, so documentation and behavior never drift apart.</p>
+        </div>
+        <div class="tp-table-wrap">
+          <table>
+            <thead><tr><th>Detector</th><th>Matches</th><th>Replacement</th></tr></thead>
+            <tbody id="detectorTableEl"></tbody>
+          </table>
+        </div>
+        <div class="tp-callout" style="margin-top:20px">
+          <span aria-hidden="true">🔍</span>
+          <div><strong>No double counting.</strong> All rules compile into one combined regular expression with named groups, so each character is evaluated once. Key/value assignments are re-classified by value type to report the real secret kind.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="screenshots">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">Real screenshots</span>
+          <h2>The actual interface</h2>
+          <p class="tp-lead">Captured from the running tool with a realistic sample log — no mockups, no generated images.</p>
+        </div>
+        <div class="tp-shot-grid">
+          <figure class="tp-shot">
+            <img src="assets/screenshot-desktop.png" alt="Redact Logs desktop workbench showing a redacted sample log and findings breakdown" loading="lazy">
+            <figcaption>Desktop workbench — input, sanitized output and live findings.</figcaption>
+          </figure>
+          <figure class="tp-shot">
+            <img src="assets/screenshot-mobile.png" alt="Redact Logs mobile layout with stacked input and output panes" loading="lazy">
+            <figcaption>Mobile layout — stacked panes and compact toolbar.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section" id="library">
+      <div class="tp-container">
+        <div class="tp-section-head">
+          <span class="tp-eyebrow">For scripts & CI</span>
+          <h2>Use it from Node or the browser</h2>
+          <p class="tp-lead">The same <code>redact.js</code> file works as a browser script and as a CommonJS module. Integrate it into log collectors, issue templates or CI output sanitizers.</p>
+        </div>
+        <div class="tp-code-wrap">
+          <pre class="tp-code"><code id="apiCodeEl">const { redactSecrets } = require("./redact.js");
+
+const result = redactSecrets(logText, {
+  customRules: [{ label: "Internal ID", pattern: "CUSTOM_ID=[A-Z0-9]+" }],
+  mask: false,
+});
+
+console.log(result.text);       // safe to paste or publish
+console.log(result.count);      // number of replacements
+console.log(result.kinds);      // { GH_FINE_PAT: 1, AWS_ACCESS_KEY: 2 }
+console.log(result.matches);    // [{ kind, label, start, end, original, replacement, preview }]</code></pre>
+          <button class="tp-btn tp-btn-sm tp-copy-code" type="button" data-tp-copy="#apiCodeEl">Copy</button>
+        </div>
+        <div class="tp-grid tp-grid-3" style="margin-top:22px">
+          <div class="tp-card"><div class="tp-card-icon">⚡</div><h3>Single-pass</h3><p>One combined RegExp with named capture groups eliminates overlapping replacements and partial token leaks.</p></div>
+          <div class="tp-card"><div class="tp-card-icon">🧩</div><h3>Extensible</h3><p>Add custom rules at runtime. Invalid patterns are ignored safely instead of crashing the UI.</p></div>
+          <div class="tp-card"><div class="tp-card-icon">🔐</div><h3>Private by design</h3><p>Static HTML, no backend, no analytics, no third-party fonts or scripts. Works from <code>file://</code>.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-section tp-section-alt" id="faq">
+      <div class="tp-container" style="max-width:780px">
+        <div class="tp-section-head"><span class="tp-eyebrow">FAQ</span><h2>Common questions</h2></div>
+        <details class="tp-faq"><summary>Does it work completely offline?</summary><p>Yes. Open <code>index.html</code> directly from disk or via GitHub Pages. There are no external requests of any kind; only your theme preference is stored in localStorage.</p></details>
+        <details class="tp-faq"><summary>What kinds of secrets are detected?</summary><p>GitHub tokens (fine-grained and classic), OpenAI/Anthropic/Google/Stripe/SendGrid/Slack/Telegram/Twilio/AWS keys, JWTs, PEM private keys, database URLs, URL credentials, Bearer/Basic/Authorization headers, and <code>token=</code> / <code>password=</code> / <code>api_key=</code> assignments. Custom regex rules extend the list.</p></details>
+        <details class="tp-faq"><summary>Can I see what was redacted without exposing the secret?</summary><p>Yes. The Findings tab lists every match with its detector, line number and a masked preview (first 2 and last 2 characters only). The original text is never displayed in the findings list.</p></details>
+        <details class="tp-faq"><summary>Does redaction ever leak a fragment of a token?</summary><p>No. The engine compiles all rules into a single regular expression, so overlapping patterns cannot match the same characters twice. When a key/value assignment wraps a known token, the whole value is replaced in one operation.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="tp-footer">
+    <div class="tp-container tp-footer-inner">
+      <span>Redact Logs · MIT License · Zero dependencies</span>
+      <span><a href="https://github.com/Gzeu/redact-logs" target="_blank" rel="noopener">Source &amp; tests ↗</a> · <a href="https://gzeu.github.io/redact-logs/">Live page</a></span>
+    </div>
+  </footer>
+
+  <script src="./redact.js"></script>
+  <script src="./assets/template.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const root = TP.init(document.body, "redact-logs");
+      const $ = (s) => document.querySelector(s);
+      const inEl = $("#inEl"), outEl = $("#outEl"), statusEl = $("#statusEl");
+      const countPill = $("#countPill"), kindsEl = $("#kindsEl"), findingsEl = $("#findingsEl");
+      const customRules = [];
+      let lastResult = { text: "", count: 0, kinds: {}, matches: [] };
+
+      const DEMO_GH = "github_pat_" + "11ABCDEFGHIJKLMNOPQRSTUVWXYZ123456";
+      const DEMO_AWS = "AKIA" + "IOSFODNN7EXAMPLE";
+      const DEMO_OPENAI = "sk-proj-" + "abcdefghijklmnopqrstuvwxyz123456";
+      const DEMO_JWT = "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "abc123def456";
+      const DEMO_ANT = "sk-ant-api03-" + "abcdefghijklmnopqrstuvwxyz1234567890";
+      const DEMO_STRIPE = "sk_live_" + "abcdefghijklmnopqrstuvwxyz123456";
+
+      $("#heroDemoEl").textContent = [
+        "Authorization: Bearer " + DEMO_JWT,
+        "DATABASE_URL=postgres://admin:s3cr3t@db.internal:5432/app",
+        "ERROR: request failed with token=" + DEMO_GH,
+      ].join("\n");
+
+      const SAMPLE = [
+        "2026-12-29 10:42:01 INFO  Booting worker pool (8 threads)",
+        "2026-12-29 10:42:02 DEBUG GET /v1/health -> 200 OK (11ms)",
+        "2026-12-29 10:42:03 WARN  Retrying upstream: Authorization: Bearer " + DEMO_JWT,
+        "2026-12-29 10:42:04 ERROR token=" + DEMO_GH,
+        "2026-12-29 10:42:04 ERROR api_key=" + DEMO_OPENAI,
+        "2026-12-29 10:42:05 DEBUG AWS_ACCESS_KEY_ID=" + DEMO_AWS,
+        "2026-12-29 10:42:06 DEBUG DATABASE_URL=postgres://admin:s3cr3t@db.internal:5432/app",
+        "2026-12-29 10:42:07 ERROR signing failed with key:",
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "MIIEowIBAAKCAQEA7b1FakeKeyMaterialOnly",
+        "-----END RSA PRIVATE KEY-----",
+        "2026-12-29 10:42:08 DEBUG webhook=https://hooks.example.com/services/T000/B000/abcdef123456",
+      ].join("\n");
+
+      function bytesLabel(n) {
+        return n < 1024 ? n + " B" : (n / 1024).toFixed(1) + " KB";
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+      function lineOf(text, pos) {
+        let line = 1;
+        for (let i = 0; i < pos && i < text.length; i++) if (text[i] === "\n") line++;
+        return line;
+      }
+      function renderFindings() {
+        const m = lastResult.matches;
+        $("#tabCountEl").textContent = String(m.length);
+        if (!m.length) {
+          findingsEl.innerHTML = '<span class="tp-muted">No findings yet. Load a sample or paste text with secrets.</span>';
+          return;
+        }
+        findingsEl.innerHTML = '<div class="tp-table-wrap"><table><thead><tr><th>Line</th><th>Detector</th><th>Masked preview</th><th>Replacement</th></tr></thead><tbody>' +
+          m.map((x) => '<tr><td class="tp-mono">' + lineOf(inEl.value, x.start) + '</td><td><strong>' + escapeHtml(x.label || x.kind) + '</strong><br><span class="tp-soft tp-mono">' + escapeHtml(x.kind) + '</span></td><td class="tp-mono">' + escapeHtml(x.preview) + '</td><td class="tp-mono">' + escapeHtml(x.replacement) + '</td></tr>').join("") +
+          '</tbody></table></div>';
+      }
+      function run() {
+        const opts = { customRules, mask: $("#shortChk").checked };
+        lastResult = redactSecrets(inEl.value, opts);
+        outEl.value = lastResult.text;
+        $("#inBytesEl").textContent = bytesLabel(new Blob([inEl.value]).size);
+        $("#outBytesEl").textContent = bytesLabel(new Blob([lastResult.text]).size);
+        countPill.textContent = lastResult.count + (lastResult.count === 1 ? " secret redacted" : " secrets redacted");
+        countPill.className = "tp-pill " + (lastResult.count ? "tp-pill-danger" : "tp-pill-ok");
+        const kinds = Object.keys(lastResult.kinds);
+        kindsEl.textContent = kinds.length ? kinds.map((k) => k + " ×" + lastResult.kinds[k]).join(" · ") : "Nothing to sanitize";
+        renderFindings();
+      }
+      function loadText(text) {
+        inEl.value = text;
+        run();
+        TP.toast(root, "Sample loaded");
+      }
+
+      $("#heroAfterEl").textContent = redactSecrets($("#heroDemoEl").textContent).text;
+      $("#heroLoadBtn").addEventListener("click", () => {
+        loadText(SAMPLE);
+        $("#workbench").scrollIntoView({ behavior: "smooth" });
+      });
+      $("#redactBtn").addEventListener("click", run);
+      $("#sampleBtn").addEventListener("click", () => loadText(SAMPLE));
+      $("#clearBtn").addEventListener("click", () => { inEl.value = ""; run(); });
+      $("#liveChk").addEventListener("change", (e) => {
+        if (e.target.checked) run();
+      });
+      $("#shortChk").addEventListener("change", run);
+      inEl.addEventListener("input", () => { if ($("#liveChk").checked) run(); });
+      $("#copyBtn").addEventListener("click", async () => {
+        await TP.copyText(outEl.value);
+        TP.toast(root, outEl.value ? "Sanitized text copied" : "Nothing to copy");
+      });
+      $("#pasteBtn").addEventListener("click", async () => {
+        try {
+          const txt = await navigator.clipboard.readText();
+          if (txt) loadText(txt);
+        } catch (e) { TP.toast(root, "Clipboard unavailable — paste manually"); }
+      });
+      $("#uploadBtn").addEventListener("click", () => $("#fileInput").click());
+      $("#fileInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        inEl.value = await file.text();
+        run();
+        TP.toast(root, "Loaded " + file.name);
+        e.target.value = "";
+      });
+      $("#downloadBtn").addEventListener("click", () => {
+        if (!outEl.value) { TP.toast(root, "Nothing to download"); return; }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([outEl.value], { type: "text/plain;charset=utf-8" }));
+        a.download = "redacted-log.txt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+      $("#addRuleBtn").addEventListener("click", () => {
+        const label = $("#ruleLabelInput").value.trim();
+        const pattern = $("#rulePatternInput").value.trim();
+        if (!label || !pattern) { TP.toast(root, "Enter a label and a regex pattern"); return; }
+        try { new RegExp(pattern, "gi"); } catch (e) { TP.toast(root, "Invalid regex: " + e.message); return; }
+        customRules.push({ label, pattern });
+        $("#ruleLabelInput").value = "";
+        $("#rulePatternInput").value = "";
+        renderCustomRules();
+        run();
+        TP.toast(root, "Rule added");
+      });
+      function renderCustomRules() {
+        const el = $("#customRulesEl");
+        if (!customRules.length) { el.innerHTML = '<p class="tp-soft">No custom rules active.</p>'; return; }
+        el.innerHTML = customRules.map((r, i) =>
+          '<div class="tp-pill" style="margin:0 6px 6px 0;border-radius:8px">' +
+          escapeHtml(r.label) + ' <code class="tp-soft">' + escapeHtml(r.pattern) + '</code>' +
+          ' <button type="button" data-remove-rule="' + i + '" style="border:0;background:none;cursor:pointer;color:var(--tp-danger)">✕</button></div>'
+        ).join("");
+        el.querySelectorAll("[data-remove-rule]").forEach((btn) => btn.addEventListener("click", () => {
+          customRules.splice(Number(btn.getAttribute("data-remove-rule")), 1);
+          renderCustomRules(); run();
+        }));
+      }
+      renderCustomRules();
+
+      const catalog = redactDetectorCatalog;
+      $("#detectorTableEl").innerHTML = catalog.map((d) =>
+        '<tr><td><strong>' + escapeHtml(d.label) + '</strong><br><code>' + escapeHtml(d.kind) + '</code></td>' +
+        '<td><button class="tp-btn tp-btn-sm tp-btn-ghost" type="button" data-test-detector="' + escapeHtml(d.kind) + '">Try example</button></td>' +
+        '<td class="tp-mono">[REDACTED:' + escapeHtml(d.kind) + ']</td></tr>'
+      ).join("");
+      const EXAMPLES = {
+        PEM_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nMIIEFakeMaterial\n-----END PRIVATE KEY-----",
+        GH_FINE_PAT: DEMO_GH,
+        GH_TOKEN: "ghp_" + "A".repeat(36),
+        ANTHROPIC_KEY: DEMO_ANT,
+        STRIPE_KEY: DEMO_STRIPE,
+        SENDGRID_KEY: "SG.abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuvwxyz1234567890123",
+        OPENAI_KEY: DEMO_OPENAI,
+        GOOGLE_API_KEY: "AIza" + "A".repeat(35),
+        AWS_ACCESS_KEY: DEMO_AWS,
+        SLACK_TOKEN: "xoxb-" + "123456789012-abcdefghijklmnop",
+        TELEGRAM_BOT: "123456789:AA" + "B".repeat(33),
+        TWILIO_KEY: "SK" + "a".repeat(32),
+        JWT: DEMO_JWT,
+        DB_CONNECTION: "postgres://admin:s3cr3t@db.internal:5432/app",
+        URL_CREDENTIALS: "https://user:pass@example.com/path",
+        BEARER: "Bearer abcdef1234567890",
+        BASIC_AUTH: "Basic dXNlcjpwYXNzMTIzNA==",
+        AUTH_HEADER: "Authorization: super-secret-value-123456",
+        KEY_VALUE: "api_key=my-secret-value-123456",
+      };
+      $("#detectorTableEl").querySelectorAll("[data-test-detector]").forEach((btn) => btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-test-detector");
+        loadText("Sample for " + k + ":\n" + (EXAMPLES[k] || ""));
+        $("#workbench").scrollIntoView({ behavior: "smooth" });
+      }));
+
+      run();
+    })();
+  </script>
 </body>
 </html>
