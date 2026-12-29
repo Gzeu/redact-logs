@@ -5,7 +5,8 @@
 
   const RULES = [
     { kind: "PRIVATE_KEY", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, replacement: "[REDACTED:PRIVATE_KEY]" },
-    { kind: "GH_FINE_PAT", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, replacement: "[REDACTED:GITHUB_TOKEN]" },
+    { kind: "GH_FINE_PAT", re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, replacement: "[REDACTED:GITHUB_TOKEN]" },
+    { kind: "GH_TOKEN", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, replacement: "[REDACTED:GITHUB_TOKEN]" },
     { kind: "OPENAI_KEY", re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b/g, replacement: "[REDACTED:API_KEY]" },
     { kind: "ANTHROPIC_KEY", re: /\bsk-ant-[A-Za-z0-9_-]{16,}\b/g, replacement: "[REDACTED:ANTHROPIC_KEY]" },
     { kind: "AWS_KEY", re: /\bAKIA[0-9A-Z]{16}\b/g, replacement: "[REDACTED:AWS_KEY]" },
