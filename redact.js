@@ -13,7 +13,7 @@
     { kind: "JWT", re: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, replacement: "[REDACTED:JWT]" },
     { kind: "BEARER", re: /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, replacement: "$1[REDACTED:BEARER]" },
     { kind: "AUTH_HEADER", re: /(Authorization:\s*)(?!\[REDACTED)[^\r\n]{4,}/gi, replacement: "$1[REDACTED:AUTH]" },
-    { kind: "KEY_VALUE", re: /(\b(?:token|password|passwd|api[_-]?key|secret|client_secret|access_key)\s*[:=]\s*["']?)([^"'\s&,;}\r\n]{3,})/gi, replacement: "$1[REDACTED:VALUE]" },
+    { kind: "KEY_VALUE", re: /(\b(?:token|password|passwd|api[_-]?key|secret|client_secret|access_key)\s*[:=]\s*["']?)(?!\[REDACTED)([^"'\s&,;}\r\n]{3,})/gi, replacement: "$1[REDACTED:VALUE]" },
   ];
 
   function redactSecrets(input, options) {
