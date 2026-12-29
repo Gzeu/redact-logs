@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Gzeu/redact-logs/actions/workflows/ci.yml/badge.svg)](https://github.com/Gzeu/redact-logs/actions)
 [![Pages](https://img.shields.io/badge/GitHub%20Pages-live-0d9488)](https://gzeu.github.io/redact-logs/)
+[![Runtime: Browser + Node](https://img.shields.io/badge/Runtime-Browser%20%2B%20Node-4f46e5)](#as-a-library)
+[![Dependencies: zero](https://img.shields.io/badge/Dependencies-zero-059669)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4f46e5)](LICENSE)
 
 **Strip secrets from logs before you share them.** A static, offline workbench and a zero-dependency JavaScript engine that redacts API keys, tokens, credentials and private keys in one deterministic pass.
