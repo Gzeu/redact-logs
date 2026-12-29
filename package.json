@@ -2,7 +2,7 @@
   "name": "redact-logs",
   "version": "1.0.0",
   "private": true,
-  "description": "Tool static offline pentru eliminarea tokenilor și secretelor din loguri.",
+  "description": "Offline static tool for removing tokens and secrets from logs.",
   "type": "commonjs",
   "scripts": {
     "test": "node --test"
