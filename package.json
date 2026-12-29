@@ -1,0 +1,10 @@
+{
+  "name": "redact-logs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tool static offline pentru eliminarea tokenilor și secretelor din loguri.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

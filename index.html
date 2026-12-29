@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Redact Logs — curăță secrete din loguri</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f1117; --panel:#171b24; --line:#2a3040; --txt:#e6e9f2; --mut:#98a2b8; --acc:#6ee7b7; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; text-align:left }
+    main { max-width:1000px; margin:0 auto; padding:32px 20px 60px }
+    h1 { margin:0 0 6px; font-size:26px }
+    .sub { color:var(--mut); margin:0 0 22px }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr } }
+    label { display:block; font-weight:600; margin-bottom:8px; font-size:13px; color:var(--mut) }
+    textarea { width:100%; height:260px; resize:vertical; background:var(--panel); color:var(--txt);
+      border:1px solid var(--line); border-radius:10px; padding:12px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace }
+    textarea:focus { outline:2px solid #34d399; outline-offset:1px }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 }
+    button { background:#243044; color:var(--txt); border:1px solid var(--line); border-radius:8px;
+      padding:9px 14px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
+    button:hover { border-color:var(--acc) }
+    button.primary { background:#0f5132; border-color:#10b981 }
+    #statsEl { color:var(--mut); font-size:13px; margin-left:auto }
+    .note { color:var(--mut); font-size:13px; border:1px dashed var(--line); border-radius:8px; padding:10px 12px; margin-top:20px }
+    code { color:var(--acc) }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🔒 Redact Logs</h1>
+  <p class="sub">Șterge tokeni, chei API, parole, JWT-uri și blocuri PEM din loguri înainte de a le partaja.</p>
+  <div class="grid">
+    <div>
+      <label for="inEl">Text sursă (log, eroare, config)</label>
+      <textarea id="inEl" placeholder="Lipește aici logul…"></textarea>
+    </div>
+    <div>
+      <label for="outEl">Text curățat</label>
+      <textarea id="outEl" readonly placeholder="Rezultatul va apărea aici…"></textarea>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="redactBtn" class="primary">🔒 Redactează</button>
+    <button id="copyBtn">📋 Copiază</button>
+    <button id="downloadBtn">⬇️ Descarcă .txt</button>
+    <button id="clearBtn">🗑️ Golire</button>
+    <span id="statsEl">0 înlocuiri</span>
+  </div>
+  <div class="note">Confidențialitate: totul rulează local în acest browser (fișier static, fără rețea). Textul nu este trimis către niciun server.</div>
+</main>
+<script src="./redact.js"></script>
+<script>
+  const inEl = document.getElementById("inEl");
+  const outEl = document.getElementById("outEl");
+  const statsEl = document.getElementById("statsEl");
+
+  function run() {
+    const r = window.redactSecrets(inEl.value);
+    outEl.value = r.text;
+    const kinds = Object.keys(r.kinds);
+    statsEl.textContent = r.count + (r.count === 1 ? " înlocuire" : " înlocuiri") +
+      (kinds.length ? " (" + kinds.join(", ") + ")" : "");
+  }
+  document.getElementById("redactBtn").addEventListener("click", run);
+  document.getElementById("copyBtn").addEventListener("click", async () => {
+    if (!outEl.value) return;
+    try { await navigator.clipboard.writeText(outEl.value); statsEl.textContent += " · copiat"; }
+    catch { outEl.select(); document.execCommand("copy"); }
+  });
+  document.getElementById("downloadBtn").addEventListener("click", () => {
+    const blob = new Blob([outEl.value], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "log-redactat.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    inEl.value = ""; outEl.value = ""; statsEl.textContent = "0 înlocuiri";
+  });
+  inEl.addEventListener("input", run);
+</script>
+</body>
+</html>
